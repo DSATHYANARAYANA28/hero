@@ -2,36 +2,16 @@ import { useEffect, useMemo, useState } from 'react'
 import { LANGS } from '../content/course'
 import type { Line, Script } from '../content/types'
 import { saveRecall, useStore } from '../lib/store'
-import { Say } from './bits'
+import { firstLetters as first } from '../lib/partner'
+import { Say, SoundNote, Spoken } from './bits'
+import { PlayIt, useVoice } from './Partner'
 
-const first = (text: string, lang: string) => {
-  const seg = new Intl.Segmenter(lang, { granularity: 'grapheme' })
-  return text.split(/\s+/).map((w) => {
-    const g = [...seg.segment(w)].map((x) => x.segment)
-    const i = g.findIndex((c) => /[\p{L}\p{N}]/u.test(c))
-    return i < 0 ? w : g[i] + '\u2009·'.repeat(Math.min(4, Math.max(1, g.length - i - 1)))
-  }).join('  ')
-}
-
-function useVoice(lang: string) {
-  const [voice, setVoice] = useState<SpeechSynthesisVoice | null>(null)
-  useEffect(() => {
-    if (!('speechSynthesis' in window)) return
-    const f = () => {
-      const all = speechSynthesis.getVoices().filter((v) => v.lang.replace('_', '-').startsWith(lang.slice(0, 2)))
-      setVoice(all.find((v) => v.lang.replace('_', '-') === lang) ?? all[0] ?? null)
-    }
-    f(); speechSynthesis.addEventListener('voiceschanged', f)
-    return () => { speechSynthesis.removeEventListener('voiceschanged', f); speechSynthesis.cancel() }
-  }, [lang])
-  return voice
-}
-
-type Mode = 'read' | 'hint' | 'recall'
+type Mode = 'read' | 'hint' | 'recall' | 'play'
 const MODES: { id: Mode; name: string; tip: string }[] = [
-  { id: 'read', name: 'Understand', tip: 'Read it for meaning. Do the verb beside each line to the other person. Stand up and give each line a movement.' },
+  { id: 'read', name: 'Understand', tip: 'Read it for meaning. Do the verb beside each line to the other person. Lean on the underlined word. The sound notes are a place to start, so find your own version too.' },
   { id: 'hint', name: 'First letters', tip: 'Say each of your lines aloud from the first letters. Tap a line to check it.' },
   { id: 'recall', name: 'From memory', tip: 'Only the cue and the verb are left. Say your line aloud before you reveal it.' },
+  { id: 'play', name: 'Play it', tip: 'A live conversation. Look at the eyes, not the words.' },
 ]
 
 export function ScriptText({ s, hint = false }: { s: Script; hint?: boolean }) {
@@ -43,8 +23,9 @@ export function ScriptText({ s, hint = false }: { s: Script; hint?: boolean }) {
         const hidden = hint && l.you && !open.has(i)
         const body = (
           <>
-            <span className="line-text">{hidden ? <span lang={s.lang}>{first(roman && l.r ? l.r : l.n, s.lang)}</span> : <Say lang={s.lang} n={l.n} r={l.r} />}</span>
+            <span className="line-text">{hidden ? <span lang={s.lang}>{first(roman && l.r ? l.r : l.n, s.lang)}</span> : l.you ? <Spoken s={s} at={i} /> : <Say lang={s.lang} n={l.n} r={l.r} />}</span>
             {l.e && !hidden && <span className="line-en">{l.e}</span>}
+            {l.you && !hidden && <SoundNote s={s} at={i} />}
           </>
         )
         return (
@@ -101,7 +82,7 @@ function Recall({ s, onDone }: { s: Script; onDone: () => void }) {
       </div>
       <div className="answer" aria-live="polite">
         <span className="who">your line, {line.play}</span>
-        {shown ? <><p className="line-text"><Say lang={s.lang} n={line.n} r={line.r} /></p>{line.e && <p className="line-en">{line.e}</p>}</> : <p className="blank" aria-hidden />}
+        {shown ? <><p className="line-text"><Spoken s={s} at={at} /></p>{line.e && <p className="line-en">{line.e}</p>}<SoundNote s={s} at={at} /></> : <p className="blank" aria-hidden />}
       </div>
       <div className="row">
         {shown
@@ -121,6 +102,7 @@ export function Rehearse({ s, onDone, round = 1 }: { s: Script; onDone?: () => v
     <section className="rehearse">
       <dl className="given">
         <div><dt>What has happened</dt><dd>{s.setup}</dd></div>
+        {s.partner && <div><dt>Who you’re talking to</dt><dd>{s.partner}</dd></div>}
         <div><dt>What you want</dt><dd>{s.want}</dd></div>
         {round === 2 && <div><dt>This time</dt><dd>{s.twist}</dd></div>}
       </dl>
@@ -128,7 +110,7 @@ export function Rehearse({ s, onDone, round = 1 }: { s: Script; onDone?: () => v
         {MODES.map((m) => <button key={m.id} aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>{m.name}</button>)}
       </div>
       <p className="tip">{MODES.find((m) => m.id === mode)!.tip}</p>
-      {mode === 'recall' ? <Recall key={s.id} s={s} onDone={() => onDone?.()} /> : <ScriptText key={mode + s.id} s={s} hint={mode === 'hint'} />}
+      {mode === 'play' ? <PlayIt key={s.id} s={s} onDone={onDone} /> : mode === 'recall' ? <Recall key={s.id} s={s} onDone={() => onDone?.()} /> : <ScriptText key={mode + s.id} s={s} hint={mode === 'hint'} />}
       {s.source && <p className="fine">{s.source}</p>}
     </section>
   )

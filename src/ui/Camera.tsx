@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Script } from '../content/types'
-import { putMedia } from '../lib/media'
+import { putMedia, putReport } from '../lib/media'
 import { addTake } from '../lib/store'
-import { Leader, mmss, Say } from './bits'
+import { Leader, mmss } from './bits'
+import { SceneOptions, ScenePlayer, useSceneSettings } from './Partner'
+import { unlockSound } from '../lib/sound'
+import type { LineReport } from '../lib/voice'
 
 const TYPES = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
 
@@ -21,11 +24,12 @@ export function Camera({ s, day, onSaved }: { s: Script; day: number; onSaved: (
   const [error, setError] = useState('')
   const [count, setCount] = useState(3)
   const [secs, setSecs] = useState(0)
-  const [prompt, setPrompt] = useState(false)
-  const [at, setAt] = useState(0)
+  const [partner, setPartner] = useState(true)
+  const [settings, setSettings] = useSceneSettings()
   const [clip, setClip] = useState<{ url: string; blob: Blob; still: Blob | null; seconds: number } | null>(null)
   const video = useRef<HTMLVideoElement>(null)
   const stream = useRef<MediaStream | null>(null)
+  const log = useRef<LineReport[]>([])
   const rec = useRef<MediaRecorder | null>(null)
   const alive = useRef(true)
 
@@ -60,6 +64,14 @@ export function Camera({ s, day, onSaved }: { s: Script; day: number; onSaved: (
     return () => clearTimeout(t)
   }, [phase, count]) // eslint-disable-line
 
+  const live = phase === 'count' || phase === 'rec'
+  useEffect(() => {
+    if (!live) return
+    const was = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = was }
+  }, [live])
+
   const began = useRef(0)
   useEffect(() => {
     if (phase !== 'rec') return
@@ -85,10 +97,11 @@ export function Camera({ s, day, onSaved }: { s: Script; day: number; onSaved: (
       setClip({ blob, still: st, seconds, url: URL.createObjectURL(blob) }); setPhase('check')
     }
     rec.current = r
+    log.current = []
     began.current = Date.now()
     r.start(1000)
     setTimeout(() => { if (video.current && r.state === 'recording') still = grab(video.current) }, 700)
-    setSecs(0); setAt(0); setPhase('rec')
+    setSecs(0); setPhase('rec')
   }
 
   const keep = async () => {
@@ -97,6 +110,7 @@ export function Camera({ s, day, onSaved }: { s: Script; day: number; onSaved: (
     const id = crypto.randomUUID()
     try {
       await putMedia(id, clip.blob, clip.still)
+      if (log.current.length) await putReport(id, log.current.toSorted((a, b) => a.line - b.line)).catch(() => {})
       addTake({ id, script_id: s.id, day, seconds: clip.seconds })
       kill(); onSaved(id)
     } catch {
@@ -105,11 +119,10 @@ export function Camera({ s, day, onSaved }: { s: Script; day: number; onSaved: (
     }
   }
   const elsewhere = () => { const id = crypto.randomUUID(); addTake({ id, script_id: s.id, day, seconds: 0 }); kill(); onSaved(id) }
-  const l = s.lines[at]
 
   return (
-    <div className="camera">
-      <div className="frame" data-phase={phase}>
+    <div className="camera" data-live={phase === 'count' || phase === 'rec'}>
+      <div className="frame" data-phase={phase} data-partner={partner && phase === 'rec'}>
         {phase === 'off' && (
           <div className="frame-off">
             <p>Landscape, eye level, chest to just above the head. Your partner’s eyes are a mark beside the lens.</p>
@@ -120,24 +133,22 @@ export function Camera({ s, day, onSaved }: { s: Script; day: number; onSaved: (
         {(phase === 'check' || phase === 'saving') && clip && <video src={clip.url} controls playsInline />}
         {phase === 'count' && <Leader label={String(count || 1)} running progress={0} />}
         {phase === 'rec' && <span className="rec-dot">Rec {mmss(secs)}</span>}
-        {prompt && (phase === 'ready' || phase === 'rec') && (
-          <button className="prompter" onClick={() => setAt((at + 1) % s.lines.length)} aria-label="Next line">
-            <span className="who">{l.you ? 'you' : 'they say'}</span><Say lang={s.lang} n={l.n} r={l.r} />
-          </button>
-        )}
+        {partner && phase === 'rec' && <ScenePlayer s={s} stream={stream.current} settings={settings} log={log} onEnd={() => { if (rec.current?.state === 'recording') rec.current.stop() }} />}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="row">
-        {phase === 'ready' && <button className="btn" onClick={() => { setCount(3); setPhase('count') }}>Record a take</button>}
-        {phase === 'rec' && <button className="btn" onClick={() => rec.current?.stop()}>Stop</button>}
+        {phase === 'ready' && <button className="btn" onClick={() => { unlockSound(); setCount(3); setPhase('count') }}>{partner ? 'Record the scene' : 'Record a take'}</button>}
+        {phase === 'rec' && <button className="btn" onClick={() => { if (rec.current?.state === 'recording') rec.current.stop() }}>Stop</button>}
         {(phase === 'check' || phase === 'saving') && <>
           <button className="btn" disabled={phase === 'saving'} onClick={keep}>{phase === 'saving' ? 'Saving…' : 'Keep this take'}</button>
           <button className="btn ghost" disabled={phase === 'saving'} onClick={() => { setClip(null); setPhase('ready') }}>Go again</button>
           {error && clip && <a className="btn ghost" href={clip.url} download={`nadi-day-${day}.${clip.blob.type.includes('mp4') ? 'mp4' : 'webm'}`}>Download it</a>}
         </>}
-        {(phase === 'ready' || phase === 'rec') && <label className="check"><input type="checkbox" checked={prompt} onChange={(e) => setPrompt(e.target.checked)} /> Show lines near the lens</label>}
+        {phase === 'ready' && <label className="check"><input type="checkbox" checked={partner} onChange={(e) => setPartner(e.target.checked)} /> Scene partner</label>}
         {phase === 'off' && <button className="btn ghost" onClick={elsewhere}>I filmed it elsewhere</button>}
       </div>
+      {phase === 'ready' && partner && <><SceneOptions s={s} value={settings} onChange={setSettings} />
+        <p className="tip">Their line appears and vanishes, then it’s your turn. The recording stops by itself after the last line. Use earphones if their voice is too loud in your video.</p></>}
       <p className="fine">Videos stay in this browser on this device. Clearing browser data deletes them, so download the ones you love.</p>
     </div>
   )

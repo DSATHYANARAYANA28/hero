@@ -1,3 +1,4 @@
+import { HOLLYWOOD } from './hollywood'
 import type { Line, Script } from './types'
 
 const you = (n: string, r?: string, e?: string, play?: string): Line => ({ you: true, n, r, e, play })
@@ -302,6 +303,8 @@ export const SCRIPTS: Script[] = [
       en('Suit the action to the word, the word to the action.', 'to give the secret'),
     ],
   },
+  // Appended last, so the 90-day plan keeps finding its own scenes first.
+  ...HOLLYWOOD,
 ]
 
 export const scriptById = (id: string) => SCRIPTS.find((s) => s.id === id)

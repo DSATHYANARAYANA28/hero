@@ -19,10 +19,10 @@ export function addDays(date: string, n: number): string {
   return localDate(new Date(y, m - 1, d + n))
 }
 
-export const isComplete = (l: DayLog) => STAGES.every((s) => l.stages.includes(s.id))
+export const isComplete = (l: DayLog) => STAGES.every((s) => !s.core || l.stages.includes(s.id))
 export const completedDays = (data: Data) => new Set(Object.values(data.logs).filter(isComplete).map((l) => l.day))
 
-/** The course waits for you: it only moves on once a day's five stages are done. */
+/** The course waits for you: it only moves on once a day's core stages are done. */
 export function currentDay(data: Data, today: string): number {
   if (data.logs[today]) return data.logs[today].day
   return Math.min(Math.max(0, ...completedDays(data)) + 1, TOTAL_DAYS)

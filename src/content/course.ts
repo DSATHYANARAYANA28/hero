@@ -1,3 +1,4 @@
+import { HOLLYWOOD } from './hollywood'
 import { SCRIPTS } from './scripts'
 import type { Genre, Lang, Script } from './types'
 
@@ -131,14 +132,26 @@ export const AXES: Record<Axis, { name: string; ask: string }> = {
   truth: { name: 'Truth', ask: 'Did you believe yourself?' },
 }
 
-export type StageId = 'warm' | 'craft' | 'lines' | 'take' | 'review'
-export const STAGES: { id: StageId; name: string; min: number }[] = [
-  { id: 'warm', name: 'Warm up', min: 6 },
-  { id: 'craft', name: 'Craft', min: 7 },
-  { id: 'lines', name: 'Learn lines', min: 8 },
-  { id: 'take', name: 'Take', min: 6 },
-  { id: 'review', name: 'Watch back', min: 3 },
+export type StageId = 'warm' | 'academy' | 'craft' | 'lines' | 'take' | 'big' | 'review'
+/** `core` stages finish a day. The others make it a full academy session. */
+export const STAGES: { id: StageId; name: string; min: number; core: boolean }[] = [
+  { id: 'warm', name: 'Warm up', min: 6, core: true },
+  { id: 'academy', name: 'Academy', min: 5, core: false },
+  { id: 'craft', name: 'Craft', min: 7, core: true },
+  { id: 'lines', name: 'Learn lines', min: 8, core: true },
+  { id: 'take', name: 'Take', min: 6, core: true },
+  { id: 'review', name: 'Watch back', min: 3, core: true },
+  { id: 'big', name: 'Big scene', min: 20, core: false },
 ]
+export type Session = 'quick' | 'core' | 'full'
+export const SESSIONS: Record<Session, { name: string; stages: StageId[] }> = {
+  quick: { name: 'Short', stages: ['warm', 'take', 'review'] },
+  core: { name: 'Standard', stages: STAGES.filter((s) => s.core).map((s) => s.id) },
+  full: { name: 'Full academy', stages: STAGES.map((s) => s.id) },
+}
+export const sessionMinutes = (id: Session) => STAGES.filter((s) => SESSIONS[id].stages.includes(s.id)).reduce((t, s) => t + s.min, 0)
+/** Two days on each big scene: learn it, then play it. */
+export const bigSceneFor = (day: number) => HOLLYWOOD[Math.floor((day - 1) / 2) % HOLLYWOOD.length]
 
 export interface Plan {
   day: number; week: number; weekTitle: string; aim: string; genre: Genre
@@ -192,6 +205,15 @@ export const TWISTERS: Record<Lang, { n: string; r?: string }[]> = {
     { n: 'Unique New York, you need New York.' },
   ],
 }
+
+export const TRADITIONS: { label: string; href: string }[] = [
+  { label: 'Yale, first-year acting study', href: 'https://www.drama.yale.edu/training/acting/plan-of-study' },
+  { label: 'RADA, BA (Hons) in Acting', href: 'https://www.rada.ac.uk/acting/ba-hons-acting/' },
+  { label: 'HB Studio, the Uta approach', href: 'https://www.hbstudio.org/hagen-institute/the-uta-approach/' },
+  { label: 'Practical Aesthetics, overview', href: 'https://en.wikipedia.org/wiki/Practical_aesthetics' },
+  { label: 'Laban’s eight efforts', href: 'https://www.theatrefolk.com/blog/laban-movement-the-eight-efforts' },
+  { label: 'Stanislavski’s successors', href: 'https://www.backstage.com/advice-for-actors/acting-teachers/acting-methods-part-2-stanislavskys-successors/' },
+]
 
 export const METHOD: { claim: string; body: string; label: string; href: string }[] = [
   { claim: 'Learn the meaning, not the words', body: 'Psychologists Helga and Tony Noice found that actors learn lines through what the character is trying to do. Movement tied to a line also helped recall. That is why every line here has a verb.', label: 'Association for Psychological Science', href: 'https://www.psychologicalscience.org/observer/to-be-or-or-um-line' },

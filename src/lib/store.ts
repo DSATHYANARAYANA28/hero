@@ -1,6 +1,6 @@
 import { createClient, type Session } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
-import type { StageId } from '../content/course'
+import type { Session as Length, StageId } from '../content/course'
 import { currentDay, emptyData, localDate, merge, nextRecall, type Data, type DayLog, type Recall, type Take } from './logic'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -9,7 +9,7 @@ export const supabase = url && key ? createClient(url, key) : null
 
 export type SyncState = 'device' | 'syncing' | 'saved' | 'offline' | 'setup' | 'error'
 export interface State {
-  data: Data; today: string; roman: boolean; session: Session | null; sync: SyncState; recovering: boolean; storageFull: boolean
+  data: Data; today: string; roman: boolean; session: Session | null; sync: SyncState; recovering: boolean; storageFull: boolean; length: Length
 }
 
 const keyFor = (uid?: string) => `nadi:${uid ?? 'guest'}`
@@ -23,6 +23,7 @@ function load(uid?: string): Data {
 let state: State = {
   data: load(), today: localDate(), roman: localStorage.getItem('nadi:roman') === '1',
   session: null, sync: 'device', recovering: false, storageFull: false,
+  length: (['quick', 'core', 'full'] as const).find((x) => x === localStorage.getItem('nadi:length')) ?? 'full',
 }
 const subs = new Set<() => void>()
 function set(p: Partial<State>) { state = { ...state, ...p }; subs.forEach((f) => f()) }
@@ -61,6 +62,7 @@ export function saveRecall(script_id: string, weak: number[]) {
   const r = nextRecall(state.data.recall[script_id], script_id, weak, localDate(), now())
   commit({ ...state.data, recall: { ...state.data.recall, [script_id]: r } })
 }
+export function setSession(length: Length) { localStorage.setItem('nadi:length', length); set({ length }) }
 export function setRoman(roman: boolean) { localStorage.setItem('nadi:roman', roman ? '1' : '0'); set({ roman }) }
 
 const byKey = <T,>(rows: T[], k: (r: T) => string) => Object.fromEntries(rows.map((r) => [k(r), r]))

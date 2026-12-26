@@ -28,5 +28,9 @@ export interface Script {
   /** what to try the second time around */
   twist: string
   source?: string
+  /** screen style, for the English big-scene set */
+  style?: string
+  /** who you are talking to */
+  partner?: string
   lines: Line[]
 }

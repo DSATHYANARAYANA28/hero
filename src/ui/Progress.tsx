@@ -5,6 +5,7 @@ import { completedDays, liveTakes, minutes, streak, type Take } from '../lib/log
 import { dropMedia, useMedia } from '../lib/media'
 import { updateTake, useStore } from '../lib/store'
 import { mmss, Page, Title } from './bits'
+import { Heard } from './Heard'
 
 function Frame({ day, take, done, now }: { day: number; take?: Take; done: boolean; now: boolean }) {
   const still = useMedia('still', take?.id)
@@ -48,9 +49,10 @@ function Trend({ axis, takes }: { axis: Axis; takes: Take[] }) {
 
 function Player({ take }: { take: Take }) {
   const src = useMedia('video', take.id)
+  const script = scriptById(take.script_id)
   if (src === undefined) return null
   if (!src) return <p className="fine">{take.seconds ? 'This video is on another device.' : 'Filmed outside the site.'}</p>
-  return <><video className="playback" src={src} controls playsInline /><a className="btn ghost" href={src} download={`nadi-day-${take.day}`}>Download</a></>
+  return <><video className="playback" src={src} controls playsInline /><a className="btn ghost" href={src} download={`nadi-day-${take.day}`}>Download</a>{script && <Heard id={take.id} s={script} />}</>
 }
 
 function TakeRow({ take }: { take: Take }) {

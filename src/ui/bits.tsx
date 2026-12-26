@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { LANGS } from '../content/course'
 import type { Lang, Script } from '../content/types'
+import { soundFor, splitStress } from '../content/delivery'
 import { useStore } from '../lib/store'
 
 export const go = (path: string) => { location.hash = path }
@@ -16,6 +17,18 @@ export function Say({ lang, n, r }: { lang: Lang; n: string; r?: string }) {
   const { roman } = useStore()
   const useRoman = roman && !!r
   return <span lang={useRoman ? `${lang}-Latn` : lang}>{useRoman ? r : n}</span>
+}
+/** One of your lines, with the word to lean on marked. */
+export function Spoken({ s, at }: { s: Script; at: number }) {
+  const { roman } = useStore()
+  const l = s.lines[at], snd = soundFor(s, at)
+  const useRoman = roman && !!l.r
+  const [a, w, b] = splitStress(useRoman ? l.r! : l.n, useRoman ? snd?.stressRoman : snd?.stress)
+  return <span lang={useRoman ? `${s.lang}-Latn` : s.lang}>{a}{w && <em className="stress">{w}</em>}{b}</span>
+}
+export function SoundNote({ s, at }: { s: Script; at: number }) {
+  const snd = soundFor(s, at)
+  return snd ? <span className="sound"><b>How it sounds</b> {snd.note}</span> : null
 }
 export const Title = ({ s }: { s: Script }) => <Say lang={s.lang} n={s.title} r={s.roman} />
 export const LangName = ({ lang }: { lang: Lang }) => <Say lang={lang} n={LANGS[lang].native} r={LANGS[lang].name} />

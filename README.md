@@ -1,6 +1,6 @@
 # Nadi: 90 days of acting practice
 
-Thirty minutes a day in Tamil, Telugu and English.
+Fifteen, thirty or fifty-five minutes a day in Tamil, Telugu and English, with a scene partner who speaks, listens and answers.
 
 ## Run it
 `npm install`, then `npm run dev`, then open http://localhost:3000
@@ -19,5 +19,11 @@ Without this, progress is saved in the browser only.
 ## Where things live
 - `src/content/scripts.ts`: scenes, in native script, English letters and English meaning
 - `src/content/course.ts`: the 90-day course, warm-ups and sources
+- `src/content/hollywood.ts`: longer original English scenes in big-screen styles, plus two classics
+- `src/content/academy.ts`: guided drills from twelve acting traditions
+- `src/lib/partner.ts`: how the scene partner times lines and hears you finish (tested)
+- `src/content/delivery.ts`: how each of your lines could sound, and the word to lean on
+- `src/lib/voice.ts`: measures pace, pauses, endings and pitch range for each line (tested)
+- `src/ui/Booth.tsx`: records a real person as your scene partner; recordings stay on the device
 - `src/lib/logic.ts`: day, streak and recall rules (tested)
 - Videos: this browser's IndexedDB, never uploaded
